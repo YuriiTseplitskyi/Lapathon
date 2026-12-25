@@ -21,3 +21,4 @@ testpaths = [
 ]
 pythonpath = [".", "detection_service", "schema_updater"]
 addopts = "--import-mode=importlib"
+filterwarnings = ["ignore::DeprecationWarning"]

@@ -1,6 +1,30 @@
-version: '3.8'
-
+# Local databases for the full version. The passwords are defaults for local use only
+# and match the .env.example files.
 services:
+  neo4j:
+    image: neo4j:5.26-community
+    container_name: nabu_neo4j
+    ports:
+      - "127.0.0.1:7474:7474"
+      - "127.0.0.1:7687:7687"
+    environment:
+      NEO4J_AUTH: neo4j/password
+    volumes:
+      - ./data/neo4j_data:/data
+    healthcheck:
+      test: ["CMD", "cypher-shell", "-u", "neo4j", "-p", "password", "RETURN 1"]
+      interval: 10s
+      timeout: 10s
+      retries: 12
+
+  mongo:
+    image: mongo:7.0
+    container_name: nabu_mongo
+    ports:
+      - "127.0.0.1:27017:27017"
+    volumes:
+      - ./data/mongo_data:/data/db
+
   minio:
     image: minio/minio
     container_name: nabu_minio

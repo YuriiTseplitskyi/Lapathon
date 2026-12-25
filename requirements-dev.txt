@@ -1,0 +1,7 @@
+# Everything the tests of all services need
+-r requirements.txt
+-r profile_creator/requirements.txt
+-r strict_graph_builder/requirements.txt
+httpx==0.29.0
+pytest==9.2.0
+ruff==0.17.8
