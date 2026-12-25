@@ -42,3 +42,7 @@ python -m strict_graph_builder.app.main <file> --schemas-dir <folder with JSON s
 - Relationships link every matching pair of entities in a document, so a document about several families is linked too much.
 - The merge policies in the schemas are stored but not applied: the last written value wins, and an empty field of a later document erases the earlier value.
 - MongoDB connections of the schema registry and the scripts accept invalid TLS certificates.
+
+## License
+
+Internal NABU tool - Not for public distribution
