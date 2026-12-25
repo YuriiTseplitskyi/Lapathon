@@ -1,0 +1,2 @@
+# The agent and its demo. The other services have their own requirements.txt.
+-r detection_service/requirements.txt

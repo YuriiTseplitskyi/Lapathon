@@ -1,50 +1,20 @@
 from __future__ import annotations
 
-import json
-import re
-from typing import Any, Callable, Dict
+from collections.abc import Callable
+from typing import Any
 
-from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
-from langchain_openai import ChatOpenAI
-from langgraph.graph import END, START, StateGraph
-from langgraph.prebuilt import ToolNode
-from typing_extensions import Annotated, TypedDict
+from langchain_core.messages import HumanMessage, SystemMessage
 
 from agent.config import AgentConfig
+from agent.json_output import parse_json_from_text
+from agent.llm import create_chat_model
 from agent.prompts import INCOME_ASSETS_ANALYZER_PROMPT
+from agent.react import build_react_agent
 from agent.state import CorruptionAgentState
-from agent.tools.search_graph_db import make_search_graph_db_tool
-from langgraph.graph.message import add_messages
+from agent.tools import make_search_graph_db_tool
 
 
-# Define state at module level to avoid scoping issues with type hints
-class IncomeAssetsAgentState(TypedDict):
-    """Internal state for income/assets analyzer agent."""
-    messages: Annotated[list, add_messages]
-
-
-def parse_json_from_text(text: str) -> Dict[str, Any]:
-    """
-    Extract JSON from text that may contain markdown code blocks or other content.
-    Looks for JSON objects between ```json and ``` or standalone {}.
-    """
-    # Try to find JSON in markdown code block
-    json_block_match = re.search(r'```(?:json)?\s*(\{.*?\})\s*```', text, re.DOTALL)
-    if json_block_match:
-        json_str = json_block_match.group(1)
-        return json.loads(json_str)
-
-    # Try to find standalone JSON object
-    json_match = re.search(r'\{.*\}', text, re.DOTALL)
-    if json_match:
-        json_str = json_match.group(0)
-        return json.loads(json_str)
-
-    # If no JSON found, raise error
-    raise ValueError("No JSON object found in text")
-
-
-def create_income_assets_node(cfg: AgentConfig) -> Callable[[CorruptionAgentState], Dict[str, Any]]:
+def create_income_assets_node(cfg: AgentConfig) -> Callable[[CorruptionAgentState], dict[str, Any]]:
     """
     Create income vs assets analyzer node with ReAct sub-agent.
 
@@ -52,54 +22,14 @@ def create_income_assets_node(cfg: AgentConfig) -> Callable[[CorruptionAgentStat
     It uses a ReAct agent with search_graph_db tool to query Neo4j and analyze data.
 
     Architecture:
-    - Internal StateGraph with llm_node + tool_node (ReAct pattern)
+    - Internal ReAct loop of LLM and search_graph_db tool (agent.react)
     - LLM decides what queries to run and how to analyze results
     - Returns structured JSON with risk assessment
     """
 
-    # 1. Create tool
-    search_tool = make_search_graph_db_tool(cfg)
-    tools = [search_tool]
+    income_assets_agent = build_react_agent(create_chat_model(cfg), [make_search_graph_db_tool(cfg)])
 
-    # 2. Create LLM with tools bound
-    llm = ChatOpenAI(
-        model=cfg.openai_model_name or "gpt-4o",
-        api_key=cfg.openai_api_key,
-        temperature=cfg.temperature,
-    ).bind_tools(tools)
-
-    # 3. Build internal ReAct graph
-    def build_income_assets_agent():
-        """Build a ReAct agent graph for income vs assets analysis."""
-
-        def llm_node(state: IncomeAssetsAgentState) -> dict:
-            """Call LLM with current messages."""
-            response = llm.invoke(state["messages"])
-            return {"messages": [response]}
-
-        def should_continue(state: IncomeAssetsAgentState) -> str:
-            """Check if agent should continue tool calling or finish."""
-            last_message = state["messages"][-1]
-            if isinstance(last_message, AIMessage) and last_message.tool_calls:
-                return "tools"
-            return END
-
-        tool_node = ToolNode(tools)
-
-        graph = StateGraph(IncomeAssetsAgentState)
-        graph.add_node("llm", llm_node)
-        graph.add_node("tools", tool_node)
-
-        graph.add_edge(START, "llm")
-        graph.add_conditional_edges("llm", should_continue, {"tools": "tools", END: END})
-        graph.add_edge("tools", "llm")
-
-        return graph.compile()
-
-    income_assets_agent = build_income_assets_agent()
-
-    # 5. Create outer node function
-    def income_assets_node(state: CorruptionAgentState) -> Dict[str, Any]:
+    def income_assets_node(state: CorruptionAgentState) -> dict[str, Any]:
         """
         Outer node function that integrates with main corruption agent graph.
         Takes family network from state and analyzes income vs assets.
@@ -111,7 +41,7 @@ def create_income_assets_node(cfg: AgentConfig) -> Callable[[CorruptionAgentStat
             return {
                 "income_assets_analysis": {
                     "error": "No person_ids available from family builder",
-                    "risk_level": "NONE"
+                    "risk_level": "UNKNOWN"
                 },
                 "messages": [HumanMessage(content="Income/Assets analysis skipped: no person_ids")]
             }
@@ -146,9 +76,9 @@ def create_income_assets_node(cfg: AgentConfig) -> Callable[[CorruptionAgentStat
         except Exception as e:
             # If JSON parsing fails, return raw output with error
             analysis_json = {
-                "error": f"Failed to parse JSON: {str(e)}",
+                "error": f"Failed to parse JSON: {e}",
                 "raw_output": analysis_text[:1000],  # Limit to first 1000 chars
-                "risk_level": "NONE"
+                "risk_level": "UNKNOWN"
             }
 
         return {

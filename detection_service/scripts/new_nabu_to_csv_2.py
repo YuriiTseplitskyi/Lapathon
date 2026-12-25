@@ -14,7 +14,7 @@ Fixes vs previous version:
 - Adds registry_service rows (service_code -> registry_name + protocol).
 
 Usage:
-  python3 nabu_to_csv_fixed.py --data-dir ./nabu_data --out-dir ./csv_output
+  python3 scripts/new_nabu_to_csv_2.py --data-dir ./nabu_data --out-dir ./csv_output
 """
 
 from __future__ import annotations
@@ -25,7 +25,6 @@ import json
 import logging
 import re
 import xml.etree.ElementTree as ET
-from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Dict, Iterable, List, Optional, Tuple
 
@@ -639,7 +638,6 @@ def process_responses(data_dir: Path, out_dir: Path) -> None:
     org_by_key: Dict[Tuple[str, str, str], str] = {}  # (org_code, name, org_type) -> org_id
     period_by_key: Dict[Tuple[str, str], str] = {}
     property_by_key: Dict[str, str] = {}
-    vehicle_by_key: Dict[str, str] = {}  # vehicle_id -> vehicle_id (dedup helper)
     court_case_by_key: Dict[Tuple[str, str], str] = {}  # (court_id, case_number) -> case_id
 
     def get_or_create_identifier(id_type: str, value: str) -> str:

@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import Any, Dict
+from typing import Any
 
 from langchain_core.messages import HumanMessage
 from langgraph.graph import END, START, StateGraph
@@ -67,7 +67,7 @@ class CorruptionDetectionAgent:
 
         return builder.compile()
 
-    def invoke(self, target_person_query: str) -> Dict[str, Any]:
+    def invoke(self, target_person_query: str) -> dict[str, Any]:
         """
         Run the corruption detection analysis for a target person.
 
@@ -91,41 +91,11 @@ class CorruptionDetectionAgent:
         result = self.graph.invoke(initial_state)
         return result
 
-    def get_family_data(self, target_person_query: str) -> Dict[str, Any]:
-        """
-        Convenience method to get only family relationships and person ids.
-
-        Args:
-            target_person_query: Name, RNOKPP, or other identifier for the target person.
-
-        Returns:
-            The extracted family relationships and related person ids.
-        """
-        result = self.invoke(target_person_query)
-        return {
-            "family_relationships": result.get("family_relationships"),
-            "person_ids": result.get("person_ids", []),
-        }
-
     def get_graph_visualization(self) -> str:
         """
-        Get ASCII visualization of the agent graph.
+        Get the agent graph as Mermaid text.
 
         Returns:
-            ASCII art representation of the graph structure.
+            Mermaid flowchart of the graph.
         """
-        return self.graph.get_graph().draw_ascii()
-
-
-def build_corruption_detection_graph(cfg: AgentConfig):
-    """
-    Factory function to build just the graph without the agent wrapper.
-
-    Args:
-        cfg: Agent configuration.
-
-    Returns:
-        Compiled LangGraph state machine.
-    """
-    agent = CorruptionDetectionAgent(cfg)
-    return agent.graph
+        return self.graph.get_graph().draw_mermaid()

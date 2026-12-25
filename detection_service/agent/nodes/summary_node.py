@@ -1,36 +1,33 @@
 from __future__ import annotations
 
 import json
-import re
-from typing import Any, Callable, Dict
+from collections.abc import Callable
+from typing import Any
 
 from langchain_core.messages import HumanMessage, SystemMessage
-from langchain_openai import ChatOpenAI
 
 from agent.config import AgentConfig
+from agent.json_output import parse_json_from_text
+from agent.llm import create_chat_model
 from agent.prompts import CORRUPTION_SUMMARY_PROMPT
 from agent.state import CorruptionAgentState
 
+# Characters of each section that reach the summary prompt
+MAX_SECTION_CHARS = 2000
 
-def parse_json_from_text(text: str) -> Dict[str, Any]:
+
+def format_sections(sections: dict[str, Any]) -> str:
     """
-    Extract JSON from text that may contain markdown code blocks or other content.
-    Looks for JSON objects between ```json and ``` or standalone {}.
+    Format the results of the previous nodes for the summary prompt. Every section is cut
+    on its own, so a large family tree cannot push the findings out of the prompt.
     """
-    json_block_match = re.search(r'```(?:json)?\s*(\{.*?\})\s*```', text, re.DOTALL)
-    if json_block_match:
-        json_str = json_block_match.group(1)
-        return json.loads(json_str)
-
-    json_match = re.search(r'\{.*\}', text, re.DOTALL)
-    if json_match:
-        json_str = json_match.group(0)
-        return json.loads(json_str)
-
-    raise ValueError("No JSON object found in text")
+    return "\n\n".join(
+        f"{name}:\n{json.dumps(value, ensure_ascii=False, indent=2)[:MAX_SECTION_CHARS]}"
+        for name, value in sections.items()
+    )
 
 
-def create_summary_node(cfg: AgentConfig) -> Callable[[CorruptionAgentState], Dict[str, Any]]:
+def create_summary_node(cfg: AgentConfig) -> Callable[[CorruptionAgentState], dict[str, Any]]:
     """
     Create a summary node that consolidates corruption pattern findings into Ukrainian summaries.
 
@@ -38,13 +35,9 @@ def create_summary_node(cfg: AgentConfig) -> Callable[[CorruptionAgentState], Di
     pattern name is the key and the formatted summary text is the value.
     """
 
-    llm = ChatOpenAI(
-        model=cfg.openai_model_name or "gpt-4o",
-        api_key=cfg.openai_api_key,
-        temperature=cfg.temperature,
-    )
+    llm = create_chat_model(cfg)
 
-    def summary_node(state: CorruptionAgentState) -> Dict[str, Any]:
+    def summary_node(state: CorruptionAgentState) -> dict[str, Any]:
         income_assets_analysis = state.get("income_assets_analysis") or {}
         proxy_ownership_analysis = state.get("proxy_ownership_analysis") or {}
         shell_company_analysis = state.get("shell_company_analysis") or {}
@@ -64,7 +57,7 @@ def create_summary_node(cfg: AgentConfig) -> Callable[[CorruptionAgentState], Di
             content=(
                 "Зроби підсумкові резюме по схемах для цього розслідування.\n\n"
                 "Дані для узагальнення (JSON):\n"
-                f"{json.dumps(context_payload, ensure_ascii=False, indent=2)[:4000]}"
+                f"{format_sections(context_payload)}"
             )
         )
 
@@ -76,7 +69,7 @@ def create_summary_node(cfg: AgentConfig) -> Callable[[CorruptionAgentState], Di
         except Exception as e:
             error_summary = (
                 "Оцінка: ризик корупційної причетності — даних недостатньо\n"
-                f"Опис схеми: не вдалося сформувати резюме (помилка парсингу: {str(e)}).\n"
+                f"Опис схеми: не вдалося сформувати резюме (помилка парсингу: {e}).\n"
                 "Головний підозрюваний: даних недостатньо\n"
                 f"Ключові особи: даних недостатньо. Сира відповідь: {summary_text[:300]}"
             )
