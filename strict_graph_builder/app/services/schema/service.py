@@ -1,7 +1,7 @@
 from __future__ import annotations
-from typing import Any, Dict, List, Optional, Tuple, TYPE_CHECKING
-from ingestion_job.app.models.schemas import RegisterSchema, RegisterSchemaVariant
-from ingestion_job.app.services.schema.utils import eval_predicate
+from typing import Any, Dict, List, Optional, Tuple
+from strict_graph_builder.app.models.schemas import RegisterSchema, RegisterSchemaVariant
+from strict_graph_builder.app.services.schema.utils import eval_predicate
 
 def resolve_variant_impl(canonical_doc: Dict[str, Any], register_schemas: List[RegisterSchema]) -> Tuple[Optional[RegisterSchemaVariant], Dict[str, Any]]:
     # Safely handle canonical_doc having meta or potentially just being meta/data dict

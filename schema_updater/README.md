@@ -1,40 +1,25 @@
-# Schema Updater Agent
+# Schema updater
 
-## Overview
-The **Schema Updater Agent** is a specialized service responsible for maintaining, validating, and evolving the data schemas used across the platform.
+FastAPI service that asks an LLM to map a registry document of an unknown format onto the known entities.
 
-It ensures that the data ingested from various registries aligns with the expected definitions, and provides mechanisms to update these definitions when new data formats are encountered.
+## How it works
 
-## Key Components
+`POST /api/v1/process-checkpoint?id=<document_id>`:
 
-*   **Registry Manager**: Manages the lifecycle of registry schemas (e.g., entity types, field definitions).
-*   **Validator**: Checks if incoming data complies with the active schemas.
-*   **Alignment Service**: Provides APIs (`/api/v1/align`) to check or enforce alignment between data and schema.
+1. reads the document from MongoDB and the known entities from the entities collection;
+2. asks the LLM for a mapping (JSONPath to entity property) and for new fields;
+3. runs every JSONPath of the answer on the document and answers 400 if one finds nothing;
+4. saves the extended entities and the mapping as new versions under `registry_storage/`.
 
-## Setup
+The result stays in files. Copying it to MongoDB, where `strict_graph_builder` reads its schemas, is a manual step.
 
-1.  **Install Dependencies**:
-    ```bash
-    pip install -r requirements.txt
-    ```
+## Run
 
-2.  **Configuration**:
-    Copy `.env.example` to `.env`:
-    ```bash
-    cp .env.example .env
-    ```
-    *   Set `API_KEY` for LLM access (used for schema inference).
-    *   Set `MONGO_URI` for schema storage.
-
-## Usage
-
-Start the service:
 ```bash
+cd schema_updater
+pip install -r requirements.txt
+cp .env.example .env    # API_KEY, MONGO_URI
 python main.py
 ```
 
-The service runs on port 8000 by default.
-
-## API
-
-*   `POST /api/v1/align`: Endpoint to trigger schema alignment or validation processes.
+API docs: `http://localhost:8000/docs`. The MongoDB connection uses TLS, so the plain local MongoDB of `docker-compose.yaml` does not work here.

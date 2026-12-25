@@ -4,7 +4,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 current_file_path = Path(__file__).resolve()
 
-PROJECT_ROOT = current_file_path.parent.parent.parent.parent
+SERVICE_ROOT = current_file_path.parents[2]
 
 class Settings(BaseSettings):
     API_KEY: str
@@ -12,7 +12,7 @@ class Settings(BaseSettings):
     MODEL_NAME: str
 
     model_config = SettingsConfigDict(
-        env_file=os.path.join(PROJECT_ROOT, ".env"),
+        env_file=os.path.join(SERVICE_ROOT, ".env"),
         env_file_encoding="utf-8",
         extra="ignore"
     )

@@ -1,13 +1,13 @@
 from __future__ import annotations
 import json
 import hashlib
-from typing import List, Optional
+from typing import List
 from pathlib import Path
 
-from ingestion_job.app.models.documents import RawDocument, CanonicalDocument
-from ingestion_job.app.services.canonical.base import CanonicalAdapter
-from ingestion_job.app.services.canonical.adapter_json import JsonAdapter
-from ingestion_job.app.services.canonical.adapter_xml import XmlAdapter
+from strict_graph_builder.app.models.documents import RawDocument, CanonicalDocument
+from strict_graph_builder.app.services.canonical.base import CanonicalAdapter
+from strict_graph_builder.app.services.canonical.adapter_json import JsonAdapter
+from strict_graph_builder.app.services.canonical.adapter_xml import XmlAdapter
 
 def sha256_bytes(b: bytes) -> str:
     return hashlib.sha256(b).hexdigest()

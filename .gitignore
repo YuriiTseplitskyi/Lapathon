@@ -1,13 +1,27 @@
+# Secrets
 .env
+
+# Python
 .venv/
 __pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+
+# The organisers' registry data and everything produced from it
+data/
 nabu_data/
+csv_out/
+csv_output/
 *.zip
 *.pdf
-.claude
-tmpclaude*
-CORRUPTION_AGENT_PHASE*
 *.json
-data/*
-.DS_Store
+!detection_service/demo/family.json
+person_graph_builder/outputs/
+profile_creator/reports/
+schema_updater/registry_storage/
+
 *.ipynb
+.DS_Store
+.idea/
+.vscode/

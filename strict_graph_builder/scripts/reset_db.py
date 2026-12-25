@@ -31,7 +31,7 @@ def reset_mongo():
     print("MongoDB reset complete.")
 
 def reset_neo4j():
-    print(f"Resetting Neo4j...")
+    print("Resetting Neo4j...")
     # Add connection timeout config
     driver = GraphDatabase.driver(
         NEO4J_URI, 

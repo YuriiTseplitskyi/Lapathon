@@ -1,7 +1,24 @@
-[tool.uv.workspace]
-members = [
-  "detection_service",
-  "ingestion_job",
-  "profile_creator",
-  "schema_updater"
+[tool.ruff]
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F"]
+
+[tool.ruff.lint.per-file-ignores]
+# Scripts put the service folder on sys.path before they import from it
+"*/scripts/*.py" = ["E402"]
+# Dense one-line branches
+"person_graph_builder/**/*.py" = ["E701"]
+"strict_graph_builder/app/services/**/*.py" = ["E701"]
+
+[tool.pytest.ini_options]
+# profile_creator has its own pytest.ini: it and schema_updater both name their package "app"
+testpaths = [
+    "detection_service/tests",
+    "strict_graph_builder/tests",
+    "person_graph_builder/tests",
+    "schema_updater/tests",
 ]
+pythonpath = [".", "detection_service", "schema_updater"]
+addopts = "--import-mode=importlib"
+filterwarnings = ["ignore::DeprecationWarning"]

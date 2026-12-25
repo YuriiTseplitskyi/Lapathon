@@ -1,5 +1,4 @@
 import logging
-from bson import ObjectId
 from pymongo import MongoClient
 from app.core.settings import settings
 from app.services.registry_manager.schema_agent import SchemaAgent
@@ -17,7 +16,6 @@ def get_nested_value(data: dict, path: str):
     for key in keys:
         if isinstance(data, dict):
             data = data.get(key)
-            logging.info(f"data: {data}")
         else:
             return None
     return data

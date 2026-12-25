@@ -1,5 +1,3 @@
-
-import os
 import sys
 import logging
 from pathlib import Path
@@ -7,12 +5,12 @@ from typing import List
 
 from dotenv import load_dotenv
 
-# Ensure we can import from ingestion_job
+# Make the strict_graph_builder package importable
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
 sys.path.append(str(BASE_DIR))
 
-from ingestion_job.app.core.settings import Settings
-from ingestion_job.app.services.pipeline import IngestionPipeline
+from strict_graph_builder.app.core.settings import Settings
+from strict_graph_builder.app.services.pipeline import IngestionPipeline
 
 # Setup logging
 logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(levelname)s - %(message)s')
@@ -27,22 +25,13 @@ def load_env():
 
 def find_files(data_dir: Path) -> List[Path]:
     files = []
-    # Only target answer.xml/json or request.xml/json as appropriate?
-    # Based on find_by_name output earlier: `890-ТМ-Д/В-2025-1615-034-TR7/answer.xml`
-    # The EDR schema I created expects Envelope...SubjectDetail2ExtResponse...
-    # This looks like `answer.xml`. 
-    # Let's process `answer.xml` and `answer.json` for now.
-    
     for ext in ["**/*.xml", "**/*.json"]:
         for p in data_dir.glob(ext):
             if p.is_file():
                 # Skip system/metadata files
                 if p.name in ["index.xml", "index.json"]:
                     continue
-                # Simple filter: check if filename contains "answer" to match my hypothesis, or just try all?
-                # The prompt said "Input: Raw files from drive / S3 / FS."
-                # "Input: Raw files" implies we should try to ingest what we find.
-                # However, to avoid noise from random non-data files (like .DS_Store is ignored by glob), let's just ingest everything and let the pipeline quarantine what it doesn't understand.
+                # Unknown formats are not filtered here: the pipeline quarantines them
                 files.append(p)
     return files
 
@@ -50,8 +39,8 @@ _worker_pipeline = None
 
 def init_worker(settings_dict):
     global _worker_pipeline
-    from ingestion_job.app.core.settings import Settings
-    from ingestion_job.app.services.pipeline import IngestionPipeline
+    from strict_graph_builder.app.core.settings import Settings
+    from strict_graph_builder.app.services.pipeline import IngestionPipeline
     
     # Initialize once per process
     s = Settings(**settings_dict)
@@ -78,7 +67,7 @@ def run_batch(data_dir_str: str):
         return
 
     settings = Settings(data_dir=data_dir)
-    # Force mongo/neo4j backend for this test run as per request "TEst it on real loading in neoj4 and mongo db"
+    # A batch run always writes to MongoDB and Neo4j
     settings.schema_backend = "mongo"
     settings.graph_sink = "neo4j"
     settings.log_backend = "mongo"
@@ -93,17 +82,10 @@ def run_batch(data_dir_str: str):
     success_count = 0
     fail_count = 0
     
-    # Serial execution for debugging/safety on DB writes? 
-    # User requested parallel.
-    # We need to be careful with MongoDB/Neo4j connections in forked processes.
-    # Best practice: Initialize Pipeline INSIDE the worker.
-    
+    # Each worker process opens its own pipeline and database connections
     settings_dict = settings.model_dump() if hasattr(settings, 'model_dump') else settings.dict()
     
-    # Prepare args
-    # Limit parallelism to avoid blowing up DB connection limits
-    # Limit parallelism
-    # Global reuse enabled: safe to increase workers
+    # Keeps the number of open database connections low
     max_workers = 5
     
     import concurrent.futures
@@ -111,13 +93,6 @@ def run_batch(data_dir_str: str):
     logger.info(f"Starting parallel ingestion with {max_workers} workers (Run ID: {pipeline.run_id})...")
     
     with concurrent.futures.ProcessPoolExecutor(max_workers=max_workers, initializer=init_worker, initargs=(settings_dict,)) as executor:
-        # We need a helper function that can be picked. Local functions can't be pickled.
-        # But we can import it if it's in the module.
-        # Actually run_batch.py is a script. We should define `process_one_file` at top level.
-        # But for replace_file_content... let's assume we can add it or use a trick.
-        # The trick: we rewrite the whole file or huge chunk.
-        
-        # Mapping properties
         futures = {executor.submit(process_one_file, str(p), settings_dict): p for p in files}
         
         for future in concurrent.futures.as_completed(futures):
@@ -144,13 +119,7 @@ def run_batch(data_dir_str: str):
 if __name__ == "__main__":
     import argparse
     parser = argparse.ArgumentParser()
-    parser.add_argument("--data-dir", default="../data/nabu_data", help="Path to data directory")
+    parser.add_argument("--data-dir", required=True, help="Folder with the registry files")
     args = parser.parse_args()
-    
-    # Adjust default relative path to be correct relative to CWD when running
-    # If running from ingestion_job: ../data/nabu_data is correct if nabu_data is in Lapathon/data/nabu_data
-    # Wait, list_dir showed `Lapathon/data/nabu_data`.
-    # And we act as if we are in `Lapathon/ingestion_job`.
-    # So `../data/nabu_data` refers to `Lapathon/data/nabu_data`. That works.
     
     run_batch(args.data_dir)

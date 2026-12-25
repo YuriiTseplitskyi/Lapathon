@@ -1,239 +1,48 @@
-# Strict Graph Builder (Global Graph Service)
+# Strict graph builder
 
-**Production-Ready "Global" Data Ingestion Pipeline**
+Loads registry files (XML and JSON) into Neo4j by fixed, versioned schemas. No LLM is involved.
 
-This service builds the **Main Knowledge Graph** for the entire population. It processes high-volume registry data using **strict, pre-defined schemas** to ensure consistency across millions of entities.
+## How it works
 
-*   **Scope**: Global (All People, All Companies).
-*   **Method**: Deterministic, Rule-Based, High-Throughput.
-*   **Goal**: Create the single source of truth for structured registry data.
+1. **Canonicalize**: XML, JSON, query strings and log dumps become one JSON shape (`app/services/canonical/`).
+2. **Match**: JSONPath predicates pick the schema variant of the document (`app/services/schema/`). No match, or a tie, sends the document to quarantine.
+3. **Map**: the variant's mappings turn JSON fields into entities (`app/services/pipeline.py`).
+4. **Identify**: the node ID is a hash of the strongest key present: tax number, company code, UNZR, VIN, or full name with birth date. An entity without a key gets an ID that is valid only inside its document.
+5. **Link and write**: relationships connect the entities of one document; nodes and relationships go to Neo4j with `MERGE`.
 
-## Current Status
+Court decisions and photos in base64 go to MinIO; the node keeps the link.
 
-- **Success Rate**: 117/207 (56.5%) files successfully ingested
-- **Registries**: 11 (RRP, DRFO, EDR, EIS, DZK, DRACS, ERD, COURT, MVS, IDP, REQUEST)
-- **Entities**: 20 types (Person, Organization, Property, Vehicle, etc.)
-- **Relationships**: 15 types (HAS_INCOME, OWNS_VEHICLE, INVOLVES, etc.)
-- **Last Updated**: 2026-01-16
+`scripts/init_schemas.py` defines 11 registers, 21 entities and 25 relationships (`tests/test_init_schemas.py` counts and validates them).
 
-📖 **[Complete Technical Documentation](docs/TECHNICAL_DOCUMENTATION.md)** - Comprehensive 100+ section guide covering architecture, data flow, schemas, and operations.
+## Run
 
----
-
-## Quick Start
-
-### Prerequisites
-- Python 3.11+
-- MongoDB connection (Aura or local)
-- Neo4j Aura connection
-- `.env` file configured (see below)
-
-### Full Ingestion Cycle
+Needs MongoDB (schemas, logs, quarantine), Neo4j and MinIO; `docker compose up -d` in the repository root starts all three. From the repository root:
 
 ```bash
-cd ingestion_job
+pip install -r strict_graph_builder/requirements.txt
+cp strict_graph_builder/.env.example strict_graph_builder/.env
 
-# 1. Reset Databases (⚠️ WIPES ALL DATA!)
-uv run python3 scripts/reset_db.py
-
-# 2. Initialize Schemas
-uv run python3 scripts/init_schemas.py
-
-# 3. Run Batch Ingestion
-uv run python3 scripts/run_batch.py
-
-# 4. Verify Results
-uv run python3 scripts/verify.py --all
+python strict_graph_builder/scripts/init_schemas.py
+python strict_graph_builder/scripts/run_batch.py --data-dir <folder with registry files>
+python strict_graph_builder/scripts/verify.py --all
 ```
 
----
+`scripts/reset_db.py` deletes everything in the configured Neo4j database and in the service's MongoDB collections, without asking.
 
-## Essential Scripts
+For a remote MongoDB set `MONGO_URI=<MONGODB_URI>` in `.env`.
 
-### Production
-| Script | Purpose |
-|--------|---------|
-| `scripts/reset_db.py` | **Wipe databases** (MongoDB + Neo4j) |
-| `scripts/init_schemas.py` | **Deploy schema definitions** (entities, relationships, registries) |
-| `scripts/run_batch.py` | **Execute batch ingestion** (parallel processing) |
-| `scripts/debug.py` | **Debug tool** (consolidated: canonicalize, test predicates, find docs) |
-| `scripts/verify.py` | **Verification suite** (consolidated: labels, relationships, quarantine, stats) |
-
-### Debug Commands
+One file, without any database, on schemas stored as JSON files:
 
 ```bash
-# Debug a specific file
-uv run python3 scripts/debug.py debug-file "path/to/file.xml"
-
-# Show canonical JSON output
-uv run python3 scripts/debug.py canonicalize "path/to/file.xml"
-
-# Test a predicate
-uv run python3 scripts/debug.py test-predicate '{"type": "json_exists", "path": "$.data.Person"}' "path/to/file.xml"
-
-# Find file for document ID
-uv run python3 scripts/debug.py find-doc "abc123-..."
-
-# List quarantined documents
-uv run python3 scripts/debug.py list-quarantine
+python -m strict_graph_builder.app.main <file> --schemas-dir <folder with JSON schemas> --out-dir <output folder>
 ```
 
-### Verification Commands
+## Limits
 
-```bash
-# Run all checks
-uv run python3 scripts/verify.py --all
-
-# Specific checks
-uv run python3 scripts/verify.py --labels          # Neo4j node/relationship counts
-uv run python3 scripts/verify.py --quarantine      # Analyze failed documents
-uv run python3 scripts/verify.py --eis             # Verify EIS Person/Document split
-uv run python3 scripts/verify.py --relationships   # Check critical relationships
-uv run python3 scripts/verify.py --identity        # Analyze DOCSCOPED vs global IDs
-uv run python3 scripts/verify.py --stats           # Ingestion statistics
-```
-
----
-
-## Configuration
-
-Create `.env` file in `ingestion_job/` directory:
-
-```bash
-# MongoDB
-MONGO_URI=mongodb+srv://user:pass@cluster.mongodb.net/?retryWrites=true&w=majority
-MONGO_DB=lapathon-nprd
-
-# Neo4j Aura
-NEO4J_URI=neo4j+s://xxxxx.databases.neo4j.io
-NEO4J_USER=neo4j
-NEO4J_PASSWORD=your_password
-
-# Data Path (optional, defaults to ../data/nabu_data)
-data_dir=/path/to/data/nabu_data
-```
-
----
-
-## Architecture Overview
-
-```
-Raw Files (XML/JSON)
-    ↓
-Canonicalizer (Normalize to standard JSON)
-    ↓
-Schema Resolver (Match against MongoDB schemas)
-    ↓
-Entity Mapper (Extract nodes via JSONPath)
-    ↓
-Relationship Builder (Create edges)
-    ↓
-Neo4j Sink (MERGE operations)
-```
-
-**Key Components**:
-- **MongoDB**: Schema storage (`register_schemas`, `entity_schemas`, `relationship_schemas`)
-- **Neo4j**: Knowledge graph (entities as nodes, relationships as edges)
-- **Canonicalization**: Handles XML namespaces, JSON variants, query strings, log dumps
-- **Schema Matching**: JSONPath predicates with regex support
-- **Identity Resolution**: Priority-based deduplication (RNOKPP → name+birthdate → DOCSCOPED)
-- **Relationship Strategy**: Global document scope (all-to-all within document)
-
----
-
-## Project Structure
-
-```
-ingestion_job/
-├── app/
-│   ├── core/           # Settings, utilities
-│   ├── models/         # Pydantic schemas
-│   └── services/
-│       ├── canonical/  # XML/JSON adapters
-│       ├── schema/     # Resolver, predicates
-│       ├── graph/      # Neo4j sink
-│       └── pipeline.py # Main orchestration
-├── scripts/
-│   ├── init_schemas.py  # Schema definitions (1000+ lines)
-│   ├── reset_db.py      # Database wiper
-│   ├── run_batch.py     # Batch executor
-│   ├── debug.py         # Consolidated debug tool
-│   └── verify.py        # Consolidated verification
-├── docs/
-│   └── TECHNICAL_DOCUMENTATION.md  # Complete guide
-├── .env                # Configuration
-└── README.md           # This file
-```
-
----
-
-## Known Issues & Limitations
-
-### Remaining Quarantine (90 files):
-- **77 answer.xml**: Response files (not critical for request traceability)
-- **13 request variants**: Unknown formats requiring investigation
-
-### Architectural:
-- **Global Document Scope**: May create over-linking in complex documents (Cartesian product)
-- **DOCSCOPED IDs**: Entities without identity keys (e.g., Address) aren't deduplicated across documents
-- **Hardcoded Schemas**: `init_schemas.py` should migrate to YAML/JSON config
-
-**See [TECHNICAL_DOCUMENTATION.md](docs/TECHNICAL_DOCUMENTATION.md) Section 7** for complete issue list and mitigations.
-
----
-
-## Adding a New Registry
-
-1. **Analyze sample data** → Identify structure
-2. **Define entities** (if new) in `init_schemas.py`
-3. **Create mappings** using helper function `m()`
-4. **Define variant** with `match_predicate`
-5. **Register** in `registers` list
-6. **Deploy**: Reset → Init → Batch → Verify
-
-**See [TECHNICAL_DOCUMENTATION.md](docs/TECHNICAL_DOCUMENTATION.md) Section 6.3** for detailed guide.
-
----
-
-## Performance
-
-**Current** (207 files):
-- Ingestion Time: ~2-3 minutes
-- Throughput: ~1.2 files/second
-- Memory: ~200MB peak
-
-**Scaling**:
-- 10K files: ~2.3 hours (parallel recommended)
-- 100K files: Distributed workers required
-
----
-
-## Support & Troubleshooting
-
-**High quarantine rate?**
-```bash
-uv run python3 scripts/verify.py --quarantine
-uv run python3 scripts/debug.py debug-file "path/to/failed.xml"
-```
-
-**Missing relationships?**
-```bash
-uv run python3 scripts/verify.py --relationships --verbose
-```
-
-**Duplicate nodes?**
-```bash
-uv run python3 scripts/verify.py --identity --entity Person
-```
-
-**For detailed troubleshooting**, see [TECHNICAL_DOCUMENTATION.md](docs/TECHNICAL_DOCUMENTATION.md) Section 8.3.
-
----
+- Relationships link every matching pair of entities in a document, so a document about several families is linked too much.
+- The merge policies in the schemas are stored but not applied: the last written value wins, and an empty field of a later document erases the earlier value.
+- MongoDB connections of the schema registry and the scripts accept invalid TLS certificates.
 
 ## License
 
 Internal NABU tool - Not for public distribution
-
----
-
-**Last Updated**: 2026-01-16 by Antigravity AI

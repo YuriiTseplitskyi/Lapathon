@@ -2,11 +2,11 @@ from __future__ import annotations
 import json
 import hashlib
 import re
-from typing import Any, Dict, Optional, List
+from typing import Any, Dict, Optional
 import lxml.etree as LET
 
-from ingestion_job.app.models.documents import RawDocument, CanonicalDocument
-from ingestion_job.app.services.canonical.base import CanonicalAdapter
+from strict_graph_builder.app.models.documents import RawDocument, CanonicalDocument
+from strict_graph_builder.app.services.canonical.base import CanonicalAdapter
 
 def sha256_bytes(b: bytes) -> str:
     return hashlib.sha256(b).hexdigest()

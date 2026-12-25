@@ -47,7 +47,6 @@ class SchemaAgent:
 
     def _build_prompt(self, document: str, existing_entities: list[Entity], registry_code: str) -> str:
         entities_context = json.dumps([e.model_dump() for e in existing_entities], indent=2, ensure_ascii=False)
-        logger.info(document)
         
         return f"""Ти — провідний архітектор систем обміну даними. Твоє завдання: створити декларативну конфігурацію мапінгу (JSON), яка дозволить автоматично витягнути дані з документа в нашу базу сутностей.
 

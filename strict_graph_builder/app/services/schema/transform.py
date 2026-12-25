@@ -1,5 +1,5 @@
 import re
-from typing import Any, Dict, Optional, List
+from typing import Any, Dict
 
 def apply_transformation(value: Any, transform_def: Dict[str, Any]) -> Any:
     """

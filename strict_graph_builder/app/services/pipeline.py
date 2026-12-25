@@ -1,33 +1,31 @@
 from __future__ import annotations
 
+import base64
 import re
 import uuid
 import hashlib
 from pathlib import Path
 from datetime import datetime
-from typing import Any, Dict, List, Optional, Tuple, Set
+from typing import Any, Dict, List, Optional
 
-from ingestion_job.app.core.settings import Settings
-from ingestion_job.app.models.documents import RawDocument, CanonicalDocument
-from ingestion_job.app.models.graph import EntityInstance, NodeRecord, RelRecord
-from ingestion_job.app.models.schemas import RegisterSchemaVariant, RegisterSchema, RelationshipSchema, VariantMapping
-from ingestion_job.app.models.mongo import (
+from strict_graph_builder.app.core.settings import Settings
+from strict_graph_builder.app.models.graph import EntityInstance, NodeRecord, RelRecord
+from strict_graph_builder.app.models.schemas import RegisterSchemaVariant, RegisterSchema
+from strict_graph_builder.app.models.mongo import (
     IngestionLog, IngestedDocument, IngestionRun, QuarantinedDocument, 
     RawContent, CanonicalContent, DocumentClassification, SchemaRef,
-    FailureInfo, Neo4jWriteSummary, RunMetrics, InputInfo, SchemaResolutionInfo,
-    LineageInfo
+    FailureInfo
 )
 
 # Services
-from ingestion_job.app.services.canonical.service import CanonicalizerService, read_raw_document
-from ingestion_job.app.services.schema.service import resolve_variant_impl
-from ingestion_job.app.services.schema.base import BaseSchemaRegistry
-from ingestion_job.app.services.schema.backend_json import JsonSchemaRegistry
-from ingestion_job.app.services.schema.backend_mongo import MongoSchemaRegistry
-from ingestion_job.app.services.schema.utils import jp_values, jp_first, eval_predicate
+from strict_graph_builder.app.services.canonical.service import CanonicalizerService, read_raw_document
+from strict_graph_builder.app.services.schema.base import BaseSchemaRegistry
+from strict_graph_builder.app.services.schema.backend_json import JsonSchemaRegistry
+from strict_graph_builder.app.services.schema.backend_mongo import MongoSchemaRegistry
+from strict_graph_builder.app.services.schema.utils import jp_values, jp_first, eval_predicate
 
-from ingestion_job.app.services.sinks.base import LogStore, DocumentStore, QuarantineStore, GraphSink
-from ingestion_job.app.services.sinks.factory import create_sinks
+from strict_graph_builder.app.services.sinks.factory import create_sinks
+from strict_graph_builder.app.services.storage.minio_client import MinioClient
 
 def now_iso() -> str:
     return datetime.utcnow().replace(microsecond=0).isoformat() + "Z"
@@ -59,9 +57,6 @@ def apply_transforms(val: Any, transforms: List[str]) -> Any:
             try: v = int(str(v))
             except Exception: v = None
     return v
-
-from ingestion_job.app.services.storage.minio_client import MinioClient
-import base64
 
 class IngestionPipeline:
     def __init__(self, settings: Settings):
@@ -114,13 +109,7 @@ class IngestionPipeline:
             normalized_file_path = file_path
             if self.settings.data_dir:
                 try:
-                    # Normalize path relative to the PARENT of data_dir, so we include the data_dir name itself (the bucket)
-                    # User wants: 995-ІБ-Д/... if data_dir is .../nabu_data. 
-                    # Actually per user request: "nabu_data/995-ІБ-Д/..." NO wait.
-                    # User said: "instead of .../nabu_data/995-ІБ-Д/request.xml ONLY LIKE 995-ІБ-Д/request.xml"
-                    # User also said "cause the bucket (folder name) is nabu/".
-                    # If `data_dir` points to `.../nabu_data`, then relative_to(data_dir) gives `995-ІБ-Д/...`.
-                    # Let's perform relative_to(data_dir).
+                    # Store the path relative to data_dir, e.g. "995-X/request.xml"
                     p = Path(file_path).resolve()
                     base = self.settings.data_dir.resolve()
                     if p.is_relative_to(base):
@@ -259,10 +248,6 @@ class IngestionPipeline:
         self._log("quarantine", message, status="error", doc_id=doc.document_id, details=details)
         return {"status": "quarantined", "reason": message}
 
-    def resolver_dummy_logic(self, content: Dict[str, Any]) -> Tuple[Optional[RegisterSchemaVariant], Dict[str, Any]]:
-        # Deprecated: usage replaced by self.schema_registry.resolve_variant
-        return None, {}
-
     def _find_parent_schema(self, variant_id: str) -> Optional[RegisterSchema]:
         for reg in self.schema_registry.register_schemas:
             for v in reg.variants:
@@ -341,16 +326,13 @@ class IngestionPipeline:
                     
                     # Apply explicit transformations in schema
                     if val is not None and t.transform:
-                        from ingestion_job.app.services.schema.transform import apply_transformation
+                        from strict_graph_builder.app.services.schema.transform import apply_transformation
                         val = apply_transformation(val, t.transform)
                     
                     # Store property even if None (Consistency)
                     inst.properties[prop] = val
                     inst.properties["source_doc_id"] = doc_id
 
-                    # -------------------------------------------------
-                    # MinIO Upload Interception
-                    # -------------------------------------------------
                     # -------------------------------------------------
                     # MinIO Upload Interception
                     # -------------------------------------------------
@@ -404,7 +386,7 @@ class IngestionPipeline:
                                     try:
                                         text_snippet = decoded_bytes.decode("utf-8", errors="ignore")[:500]
                                         inst.properties["content_snippet"] = text_snippet
-                                    except:
+                                    except Exception:
                                         pass
                                         
                                 # Specific logic for Photo bool

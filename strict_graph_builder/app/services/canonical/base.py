@@ -1,8 +1,7 @@
 from __future__ import annotations
 from abc import ABC, abstractmethod
-from typing import Optional
 
-from ingestion_job.app.models.documents import RawDocument, CanonicalDocument
+from strict_graph_builder.app.models.documents import RawDocument, CanonicalDocument
 
 class CanonicalAdapter(ABC):
     @abstractmethod

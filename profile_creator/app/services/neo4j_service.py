@@ -92,8 +92,6 @@ class Neo4jService:
 
             data = record.data()
 
-            print(f"data: {data}")
-            
             vehicles = [Vehicle(**v) for v in data['vehicles'] if v.get('registration_number')]
 
             family = []

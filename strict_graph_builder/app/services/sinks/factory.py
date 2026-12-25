@@ -1,11 +1,11 @@
 from __future__ import annotations
 from typing import Tuple
 
-from ingestion_job.app.core.settings import Settings
-from ingestion_job.app.services.sinks.base import LogStore, DocumentStore, QuarantineStore, GraphSink
-from ingestion_job.app.services.sinks.json_store import JsonLogStore, JsonDocumentStore, JsonQuarantineStore, JsonGraphSink
-from ingestion_job.app.services.sinks.mongo_store import MongoLogStore, MongoDocumentStore, MongoQuarantineStore
-from ingestion_job.app.services.sinks.neo4j_sink import Neo4jGraphSink
+from strict_graph_builder.app.core.settings import Settings
+from strict_graph_builder.app.services.sinks.base import LogStore, DocumentStore, QuarantineStore, GraphSink
+from strict_graph_builder.app.services.sinks.json_store import JsonLogStore, JsonDocumentStore, JsonQuarantineStore, JsonGraphSink
+from strict_graph_builder.app.services.sinks.mongo_store import MongoLogStore, MongoDocumentStore, MongoQuarantineStore
+from strict_graph_builder.app.services.sinks.neo4j_sink import Neo4jGraphSink
 
 def create_sinks(settings: Settings) -> Tuple[LogStore, DocumentStore, QuarantineStore, GraphSink]:
     # Log/Doc/Quarantine Backends

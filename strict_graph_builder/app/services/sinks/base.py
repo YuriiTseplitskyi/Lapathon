@@ -1,8 +1,8 @@
 from __future__ import annotations
 from typing import Dict, Any, List
 
-from ingestion_job.app.models.graph import NodeRecord, RelRecord
-from ingestion_job.app.models.mongo import IngestionLog, IngestedDocument, QuarantinedDocument, IngestionRun
+from strict_graph_builder.app.models.graph import NodeRecord, RelRecord
+from strict_graph_builder.app.models.mongo import IngestionLog, IngestedDocument, QuarantinedDocument, IngestionRun
 
 class LogStore:
     def log(self, record: IngestionLog) -> None:

@@ -1,16 +1,9 @@
 from fastapi import APIRouter, HTTPException, status
-from app.services.registry_manager.schema_agent import SchemaAgent
-from app.services.registry_manager.schema_evolver import SchemaEvolver
-from app.services.registry_manager.registry_agent import RegistryManager
 from app.services.registry_manager.mongo_processor import MongoDiscoveryProcessor
 import logging
 
 logger = logging.getLogger("uvicorn.error")
 router = APIRouter()
-# agent = SchemaAgent()
-# evolver = SchemaEvolver()
-# manager = RegistryManager()
-
 processor = MongoDiscoveryProcessor()
 
 @router.post("/process-checkpoint")

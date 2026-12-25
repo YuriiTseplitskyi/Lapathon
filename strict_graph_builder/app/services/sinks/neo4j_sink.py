@@ -1,8 +1,8 @@
 from __future__ import annotations
 from typing import Dict, Any, List, Optional
 
-from ingestion_job.app.models.graph import NodeRecord, RelRecord
-from ingestion_job.app.services.sinks.base import GraphSink
+from strict_graph_builder.app.models.graph import NodeRecord, RelRecord
+from strict_graph_builder.app.services.sinks.base import GraphSink
 
 try:
     from neo4j import GraphDatabase
@@ -49,4 +49,4 @@ class Neo4jGraphSink(GraphSink):
                 """
                 session.execute_write(lambda tx: tx.run(cypher, from_id=r.from_id, to_id=r.to_id, props=r.properties))
                 total += 1
-        return {"relationships_upserted": total}
+        return {"relationships_created": total}

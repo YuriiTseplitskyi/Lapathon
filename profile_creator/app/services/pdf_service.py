@@ -1,5 +1,4 @@
 import os
-import math
 from datetime import datetime
 from fpdf import FPDF
 from app.models.domain import PersonProfile

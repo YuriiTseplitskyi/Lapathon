@@ -13,7 +13,7 @@ class SchemaEvolver:
             
             entity = next((e for e in updated_entities if e.entity_name == target_entity_name), None)
             if not entity:
-                entity = Entity(entity_name=target_entity_name, description="Auto-created", fields=[])
+                entity = Entity(entity_name=target_entity_name, properties=[])
                 updated_entities.append(entity)
             
             if not any(f.name == new_f['system_name'] for f in entity.properties):

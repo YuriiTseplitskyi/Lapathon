@@ -1,8 +1,6 @@
 #!/usr/bin/env python3
 """
-Consolidated Verification Tool
-Replaces: check_all_labels.py, check_eis_structure.py, check_relationships.py,
-          verify_global_labels.py, analyze_quarantine_v2.py, check_metrics.py
+Checks of the ingested graph and of the MongoDB collections.
 """
 
 import os
@@ -25,7 +23,7 @@ NEO4J_PASSWORD = os.getenv("NEO4J_PASSWORD")
 
 def check_labels():
     """Verify node and relationship counts in Neo4j"""
-    print("\\n=== Neo4j Label Verification ===\\n")
+    print("\n=== Neo4j Label Verification ===\n")
     
     driver = GraphDatabase.driver(NEO4J_URI, auth=(NEO4J_USER, NEO4J_PASSWORD))
     
@@ -39,7 +37,7 @@ def check_labels():
         
         # Relationship counts
         result = session.run("MATCH ()-[r]->() RETURN type(r) as type, count(*) as count ORDER BY count DESC")
-        print("\\nRelationships:")
+        print("\nRelationships:")
         for record in result:
             print(f"  {record['type']}: {record['count']}")
     
@@ -48,14 +46,14 @@ def check_labels():
 
 def check_quarantine():
     """Analyze quarantined documents"""
-    print("\\n=== Quarantine Analysis ===\\n")
+    print("\n=== Quarantine Analysis ===\n")
     
     client = MongoClient(MONGO_URI, tlsAllowInvalidCertificates=True)
     db = client[MONGO_DB]
     coll = db["quarantined_documents"]
     
     total = coll.count_documents({})
-    print(f"Total Quarantined: {total}\\n")
+    print(f"Total Quarantined: {total}\n")
     
     # Group by reason and filename
     pipeline = [
@@ -82,7 +80,7 @@ def check_quarantine():
 
 def check_eis_structure():
     """Verify EIS Person/Document split"""
-    print("\\n=== EIS Structure Verification ===\\n")
+    print("\n=== EIS Structure Verification ===\n")
     
     driver = GraphDatabase.driver(NEO4J_URI, auth=(NEO4J_USER, NEO4J_PASSWORD))
     
@@ -126,7 +124,7 @@ def check_eis_structure():
 
 def check_relationships():
     """Verify critical relationships exist"""
-    print("\\n=== Relationship Verification ===\\n")
+    print("\n=== Relationship Verification ===\n")
     
     driver = GraphDatabase.driver(NEO4J_URI, auth=(NEO4J_USER, NEO4J_PASSWORD))
     
@@ -160,7 +158,7 @@ def check_relationships():
 
 def check_identity():
     """Analyze identity key coverage"""
-    print("\\n=== Identity Key Coverage ===\\n")
+    print("\n=== Identity Key Coverage ===\n")
     
     driver = GraphDatabase.driver(NEO4J_URI, auth=(NEO4J_USER, NEO4J_PASSWORD))
     
@@ -186,7 +184,7 @@ def check_identity():
             ORDER BY label, id_type
         """)
         
-        print("\\nBy Entity:")
+        print("\nBy Entity:")
         for record in result:
             print(f"  {record['label']} ({record['id_type']}): {record['count']}")
     
@@ -195,7 +193,7 @@ def check_identity():
 
 def check_ingestion_stats():
     """Show ingestion statistics"""
-    print("\\n=== Ingestion Statistics ===\\n")
+    print("\n=== Ingestion Statistics ===\n")
     
     client = MongoClient(MONGO_URI, tlsAllowInvalidCertificates=True)
     db = client[MONGO_DB]
@@ -216,7 +214,7 @@ def check_ingestion_stats():
     
     results = list(db["ingested_documents"].aggregate(pipeline))
     
-    print("\\nBy Registry:")
+    print("\nBy Registry:")
     for r in results:
         print(f"  {r['_id']}: {r['count']}")
     

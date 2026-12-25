@@ -1,8 +1,7 @@
 from __future__ import annotations
-from typing import Dict, Any, List
 
-from ingestion_job.app.services.sinks.base import LogStore, DocumentStore, QuarantineStore
-from ingestion_job.app.models.mongo import IngestionLog, IngestedDocument, QuarantinedDocument, IngestionRun
+from strict_graph_builder.app.services.sinks.base import LogStore, DocumentStore, QuarantineStore
+from strict_graph_builder.app.models.mongo import IngestionLog, IngestedDocument, QuarantinedDocument, IngestionRun
 
 try:
     from pymongo import MongoClient
