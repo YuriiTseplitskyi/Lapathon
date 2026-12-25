@@ -2,7 +2,7 @@ import os
 import json
 import shutil
 import argparse
-from typing import Dict, List, Any, Set
+from typing import Dict, List, Any
 from collections import defaultdict
 from .config import Config
 
@@ -113,14 +113,6 @@ class ResolutionEngine:
             
             final_relationships.append(rel)
             
-            # Save individual rel file (if we want to mirror structure, though typically they are just in index)
-            # But let's follow pattern if needed. Currently JSONStore puts them in relationships/ID.json
-            rel_id = rel.get("id") # Assuming rels have IDs
-            if rel_id:
-                rel_dir = os.path.join(self.output_dir, "relationships") # Flat dir ?
-                # Actually JSONStore implementation puts them in output/relationships/{id}.json
-                # We should mimic that.
-                 
         # 6. Generate New Index
         new_index = {
             "entities": {
@@ -227,7 +219,6 @@ class ResolutionEngine:
         # OR: Prefer node with most properties?
         
         def score(nid):
-            n = nodes_map[nid]
             val = 0
             # Preference 1: ID is digit (rnokpp)
             if nid.isdigit(): val += 100

@@ -23,8 +23,6 @@ def get_sample_files(base_dir, samples_per_dir=1):
             
     return samples
 
-    return samples
-
 def extract_schema_heuristic(content):
     print("  Using heuristic extraction (no API key)...")
     types = []

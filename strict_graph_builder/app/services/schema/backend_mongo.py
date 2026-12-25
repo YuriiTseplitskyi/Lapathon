@@ -1,9 +1,9 @@
 from __future__ import annotations
 from typing import Dict, List, Optional, Tuple, Any
 
-from ingestion_job.app.models.schemas import EntitySchema, EntityPropertySchema, RegisterSchema, RegisterSchemaVariant, RelationshipSchema
-from ingestion_job.app.services.schema.base import BaseSchemaRegistry
-from ingestion_job.app.services.schema.service import resolve_variant_impl
+from strict_graph_builder.app.models.schemas import EntitySchema, RegisterSchema, RegisterSchemaVariant, RelationshipSchema
+from strict_graph_builder.app.services.schema.base import BaseSchemaRegistry
+from strict_graph_builder.app.services.schema.service import resolve_variant_impl
 
 try:
     from pymongo import MongoClient

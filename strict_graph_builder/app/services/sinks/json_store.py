@@ -2,12 +2,12 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
-from typing import Any, Dict, List, Tuple
+from typing import Any, Dict, List
 from datetime import datetime
 
-from ingestion_job.app.models.graph import NodeRecord, RelRecord
-from ingestion_job.app.services.sinks.base import LogStore, DocumentStore, QuarantineStore, GraphSink
-from ingestion_job.app.models.mongo import IngestionLog, IngestedDocument, QuarantinedDocument, IngestionRun
+from strict_graph_builder.app.models.graph import NodeRecord, RelRecord
+from strict_graph_builder.app.services.sinks.base import LogStore, DocumentStore, QuarantineStore, GraphSink
+from strict_graph_builder.app.models.mongo import IngestionLog, IngestedDocument, QuarantinedDocument, IngestionRun
 
 def jsonencoder(o: Any) -> Any:
     if isinstance(o, datetime):

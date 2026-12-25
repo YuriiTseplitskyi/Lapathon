@@ -19,20 +19,10 @@ def main():
     parser.add_argument("--clear-output-dir", action="store_true", help="Clear output directory before running")
     args = parser.parse_args()
     
-    # Update Config
-    # Config.DOCUMENTS_DIR = args.data_dir # Actually pipeline takes file list or uses Config? 
-    # Main gets files using args.data_dir.
-    
     # Set runtime config
     from .config import Config
     Config.STORE_LOGS = args.store_logs
     
-    # We can handle clearing in Pipeline init or here. Pipeline seems appropriate as it owns the dirs.
-    # Pass flags or let Pipeline check Config? 
-    # Let's augment Pipeline to take these as init args or just rely on Config if we added flags there.
-    # But Config is class properties. Let's just pass them to Pipeline init or use Config.
-    
-    # Since Config is static class mostly used as global state here:
     pipeline = Pipeline(
         run_id=args.run_id,
         clear_logs=args.clear_logs_dir,

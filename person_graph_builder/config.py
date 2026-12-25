@@ -25,10 +25,10 @@ class Config:
     # Model Configurations
     MODEL_CONFIGS = {
         "extractor": {
-            "model": "lapa-function-calling",
+            "model": os.environ.get("EXTRACTOR_MODEL", "gpt-5.2"),
             "temperature": 0.0,
             "reasoning_effort": None,
-            "base_url": "https://api.lapathoniia.top/" # Optional: Custom API URL (e.g. for local models)
+            "base_url": os.environ.get("EXTRACTOR_BASE_URL") or None  # Optional: OpenAI-compatible server
         },
         "discovery": {
             "model": "gpt-5.2",

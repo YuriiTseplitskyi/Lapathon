@@ -1,9 +1,6 @@
-import os
-from datetime import datetime
 import certifi
 from pymongo import MongoClient
 from app.core.settings import settings
-import shutil
 from pathlib import Path
 import logging
 import json

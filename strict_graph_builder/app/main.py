@@ -9,8 +9,8 @@ from typing import Any, Dict
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel
 
-from ingestion_job.app.core.settings import Settings, get_settings
-from ingestion_job.app.services.pipeline import IngestionPipeline
+from strict_graph_builder.app.core.settings import Settings, get_settings
+from strict_graph_builder.app.services.pipeline import IngestionPipeline
 
 
 app = FastAPI(title="Ingestion Service", version="0.1.0")

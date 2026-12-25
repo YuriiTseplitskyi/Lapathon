@@ -3,9 +3,9 @@ import json
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple, Any
 
-from ingestion_job.app.models.schemas import EntitySchema, EntityPropertySchema, RegisterSchema, RegisterSchemaVariant, RelationshipSchema
-from ingestion_job.app.services.schema.base import BaseSchemaRegistry
-from ingestion_job.app.services.schema.service import resolve_variant_impl
+from strict_graph_builder.app.models.schemas import EntitySchema, RegisterSchema, RegisterSchemaVariant, RelationshipSchema
+from strict_graph_builder.app.services.schema.base import BaseSchemaRegistry
+from strict_graph_builder.app.services.schema.service import resolve_variant_impl
 
 class JsonSchemaRegistry(BaseSchemaRegistry):
     def __init__(self, schemas_dir: Path):

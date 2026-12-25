@@ -79,4 +79,4 @@ class PersonProfile(BaseModel):
     name_history: List[NameHistory] = []
     family: List[FamilyMember] = []
 
-    model_config = {"extra": "ignore"} 
+    model_config = {"extra": "ignore"}

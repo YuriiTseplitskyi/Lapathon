@@ -1,6 +1,6 @@
 import os
 import json
-from typing import Dict, Any, List
+from typing import Dict, Any
 
 class JSONStore:
     def __init__(self, output_dir: str):

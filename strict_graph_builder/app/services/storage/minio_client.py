@@ -5,7 +5,7 @@ from typing import Optional, Union
 from minio import Minio
 from minio.error import S3Error
 
-from ingestion_job.app.core.settings import get_settings
+from strict_graph_builder.app.core.settings import get_settings
 
 class MinioClient:
     def __init__(self):

@@ -568,48 +568,6 @@ def init_relationships(db):
     
     print(f"Inserted {len(rels)} relationship schemas.")
 
-def init_registers(db):
-    print("Initializing Register Schemas...")
-    coll = db["register_schemas"]
-    coll.delete_many({})
-    
-    variants = []
-    
-    def m(mid, scope, src_path, target_ent, target_prop, ent_ref, use_root_context=False):
-        source = {"json_path": src_path}
-        if use_root_context:
-            source["use_root_context"] = True
-        return {
-            "mapping_id": mid,
-            "scope": {"foreach": scope},
-            "source": source,
-            "targets": [{"entity": target_ent, "property": target_prop, "entity_ref": ent_ref}]
-        }
-
-    # ==========================
-    # 1. MJU EDR Prod
-    # ==========================
-    edr_mappings = []
-    # Founder
-    edr_mappings.append(m("founder", "$.data.Envelope.Body.SubjectDetail2ExtResponse.Subject[*].founders.founder[*]", "$.name", "Person", "full_name", "FounderPerson"))
-    edr_mappings.append(m("founder", "$.data.Envelope.Body.SubjectDetail2ExtResponse.Subject[*].founders.founder[*]", "$.code", "Person", "rnokpp", "FounderPerson"))
-    # Head
-    edr_mappings.append(m("head", "$.data.Envelope.Body.SubjectDetail2ExtResponse.Subject[*].heads.head[*]", "$.first_middle_name", "Person", "full_name", "HeadPerson"))
-    edr_mappings.append(m("head", "$.data.Envelope.Body.SubjectDetail2ExtResponse.Subject[*].heads.head[*]", "$.last_name", "Person", "last_name", "HeadPerson"))
-    edr_mappings.append(m("head", "$.data.Envelope.Body.SubjectDetail2ExtResponse.Subject[*].heads.head[*]", "$.rnokpp", "Person", "rnokpp", "HeadPerson"))
-
-    variants.append({
-        "variant_id": "edr_subject_v1",
-        "match_predicate": {
-            "all": [
-                {"type": "json_equals", "path": "$.meta.registry_code", "value": "Test_ICS_cons"},
-                {"type": "json_equals", "path": "$.meta.service_code", "value": "2_MJU_EDR_prod"},
-                {"type": "json_equals", "path": "$.meta.method_code", "value": "SubjectDetail2Ext"}
-            ]
-        },
-        "mappings": edr_mappings
-    })
-
 def init_registers(db: Database):
     print("Initializing Register Schemas...")
     coll = db["register_schemas"]
@@ -855,7 +813,6 @@ def init_registers(db: Database):
     # 6. Civil Status Registry (DRACS)
     # ==========================================
     dracs_variants = []
-    dracs_mappings = []
     
     # Note: Most DRACS responses in dataset are empty (ResultData is empty XML)
     # But we define the schema for when data exists
@@ -924,7 +881,6 @@ def init_registers(db: Database):
     
     # Grantor Response Scopes
     grantor_scope = "$.data.Envelope.Body.getProxyGrantorNameOrIDNResponse.getProxyGrantorNameOrIDNResult.Result_data.ResultDataType[*].Grantor"
-    rep_scope = "$.data.Envelope.Body.getProxyGrantorNameOrIDNResponse.getProxyGrantorNameOrIDNResult.Result_data.ResultDataType[*].Representative"
     veh_scope = "$.data.Envelope.Body.getProxyGrantorNameOrIDNResponse.getProxyGrantorNameOrIDNResult.Result_data.ResultDataType[*].Properties.Property[*]"
     poa_scope = "$.data.Envelope.Body.getProxyGrantorNameOrIDNResponse.getProxyGrantorNameOrIDNResult.Result_data.ResultDataType[*].Power_of_Attorney"
     blank_scope = "$.data.Envelope.Body.getProxyGrantorNameOrIDNResponse.getProxyGrantorNameOrIDNResult.Result_data.ResultDataType[*].Notarial_blanks.Blank"

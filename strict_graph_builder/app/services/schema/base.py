@@ -2,7 +2,7 @@ from __future__ import annotations
 from abc import ABC, abstractmethod
 from typing import Dict, List, Optional, Tuple, Any
 
-from ingestion_job.app.models.schemas import EntitySchema, RelationshipSchema, RegisterSchemaVariant, RegisterSchema
+from strict_graph_builder.app.models.schemas import EntitySchema, RelationshipSchema, RegisterSchemaVariant, RegisterSchema
 
 class BaseSchemaRegistry(ABC):
     @abstractmethod

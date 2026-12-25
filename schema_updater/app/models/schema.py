@@ -1,4 +1,4 @@
-from typing import List, Optional, Any, Dict
+from typing import List, Optional, Any
 from pydantic import BaseModel, Field, ConfigDict
 
 
@@ -46,41 +46,6 @@ class Target(BaseModel):
     entity_ref: Optional[str] = None
     transform: Optional[Any] = None
 
-class Scope(BaseModel):
-    foreach: str
-
-class Source(BaseModel):
-    json_path: str
-
-class MappingEntry(BaseModel):
-    mapping_id: str
-    scope: Scope
-    source: Source
-    targets: List[Target]
-
-class PredicateItem(BaseModel):
-    type: str = "json_equals"
-    path: str
-    value: Any
-
-class MatchPredicate(BaseModel):
-    all: List[PredicateItem]
-
-class Variant(BaseModel):
-    variant_id: str
-    match_predicate: MatchPredicate
-    mappings: List[MappingEntry]
-
-class RegistryConfig(BaseModel):
-    registry_code: str
-
-
-class Target(BaseModel):
-    entity: str
-    property: str
-    entity_ref: Optional[str] = None
-    transform: Optional[Any] = None
-
 class Source(BaseModel):
     json_path: str
 
@@ -108,5 +73,4 @@ class Variant(BaseModel):
 
 class RegistryConfig(BaseModel):
     registry_code: str
-    # name: str
     variants: List[Variant]

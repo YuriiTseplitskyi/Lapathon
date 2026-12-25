@@ -1,5 +1,4 @@
-from typing import Dict, Any, List
-from ..config import Config
+from typing import Dict, Any
 
 try:
     from neo4j import GraphDatabase
