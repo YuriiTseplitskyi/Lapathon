@@ -1,66 +1,123 @@
-# NABU AI Agent (Lapathon)
+# Lapathon
 
-This repository contains the AI platform designed to consolidate and analyze data from various registries to identify risks and potential corruption.
+An AI agent that turns public-registry data into a graph and finds corruption risks: assets that the declared income cannot explain, property held by relatives, shell companies. Built by a team at the LAPATHON 2026 hackathon, in the track of the National Anti-Corruption Bureau of Ukraine (NABU). It is a hackathon prototype, not a NABU product.
 
-## Project Structure
+```mermaid
+flowchart LR
+    files["Registry files<br/>XML, JSON"]
+    strict["strict_graph_builder<br/>fixed schemas"]
+    person["person_graph_builder<br/>LLM extraction"]
+    csv["CSV scripts<br/>detection_service/scripts"]
+    updater["schema_updater<br/>LLM proposes mappings"]
+    neo[("Neo4j")]
+    profile["profile_creator<br/>JSON and PDF profile"]
+    report["Risk report<br/>in Ukrainian"]
 
-The project is evolved into a set of specialized microservices, each handling a specific part of the data pipeline: ingestion, schema management, risk detection, and profile generation.
+    subgraph agent["detection_service: LangGraph agent"]
+        direction TB
+        family["Family builder"] --> income["Income vs assets"] --> proxy["Proxy ownership"] --> shell["Shell companies"] --> summary["Summary"]
+    end
 
-```text
-.
-├── person_graph_builder/   # Targeted AI graph investigation
-├── strict_graph_builder/   # Global strict-schema graph ingestion
-├── detection_service/      # AI corruption risk agent
-├── profile_creator/        # Profile synthesis & PDF generation
-└── schema_updater/         # Schema inference and management
+    files --> strict --> neo
+    files --> person --> neo
+    files --> csv --> neo
+    updater -. "manual step" .-> strict
+    neo --> profile
+    neo <-- "read-only Cypher" --> agent
+    agent --> report
 ```
 
-## Services Overview
+## Result
 
-### 1. Person Graph Builder (`person_graph_builder/`)
-**Targeted Investigation Service (AI-Driven)**
-*   **Scope**: **Microscopic / Specific Person**.
-*   **Method**: AI agents extract unstructured data, infer schemas, and resolve identities probabilistically.
-*   **Use Case**: "Deep Dive" into a specific suspect where data is messy or unstructured.
+3rd place in the NABU track.
 
-### 2. Strict Graph Builder (`strict_graph_builder/`)
-**Global Graph Service (Rule-Based)**
-*   **Scope**: **Macroscopic / Population Scale**.
-*   **Method**: High-throughput ingestion of structured registry data using strict schemas.
-*   **Use Case**: Building the "Background Graph" of all people and companies to find paths and connections.
+The quality of the findings was not measured: there was no labelled set of cases, so this repository gives no accuracy numbers.
 
-### 3. Schema Updater (`schema_updater/`)
+## How it works
 
-Manages the understanding of data structures from various registries.
+1. A builder turns registry files into a graph of people, income, property, vehicles, companies and civil events.
+2. The agent gets a name or a tax number. Its first node finds the relatives; three more nodes check one risk pattern each.
+3. In each of these nodes the LLM writes Cypher queries, reads the answers and returns JSON. A guard lets only read queries through.
+4. The last node writes a short summary of each pattern in Ukrainian: risk level, description, main suspect, people involved.
 
-* **Purpose**: Automatically detects and updates the schema for registry data.
-* **Trigger**: Triggered when a new register folder is created in the bucket or when the Ingest Service detects a schema change.
-* **Capabilities**:
-  * Parses files to generate candidates for new Entities or Relations.
-  * Writes new schemas to the MongoDB Schema/Entity Registry.
-  * Notifies human operators if a new entity candidate requires verification.
+A finding is a hint for an investigator, not proof.
 
-### 4. Detection Service (`detection_service/`)
-**Corruption Investigation Agent**
-*   **Purpose**: A LangGraph-based agent that orchestrates complex investigations.
-*   **Workflow**:
-    1.  **Family Builder**: Reconstructs family trees.
-    2.  **Income Analysis**: Compares declared income vs. assets.
-    3.  **Proxy Ownership**: Detects assets hidden under relatives/associates.
-    4.  **Shell Companies**: Uncovers complex ownership structures.
-*   **Output**: Detailed corruption risk reports in Ukrainian.
+## Structure
 
-### 5. Profile Creator (`profile_creator/`)
+```
+detection_service/      the corruption-detection agent, its demo, CSV loading scripts
+strict_graph_builder/   registry files -> Neo4j by fixed schemas, no LLM
+person_graph_builder/   files about one person -> graph, extracted by an LLM
+schema_updater/         API: an LLM proposes the mapping for an unknown file format
+profile_creator/        API: profile of one person as JSON or PDF
+docker-compose.yaml     Neo4j, MongoDB and MinIO for local use
+```
 
-Synthesizes scattered data into a coherent view.
+Each folder has its own README and `requirements.txt`.
 
-* **Purpose**: Aggregates data from Neo4j and other sources to create a consolidated profile for a Person or Entity.
-* **Output**: Writes consolidated profiles to the Profiles collection in MongoDB.
-* **Validation**: Includes a validation layer (LLM/Human/Combined) to ensure the generated profile is accurate before final storage.
+## Run
 
-## Data Flow Summary
+### Demo: no key, no database
 
-1. **Ingestion**: Files arrive in MinIO -> `strict_graph_builder` puts them into Neo4j "Global Graph".
-2. **Schema**: If data structure changes -> `schema_updater` adapts the schema in MongoDB.
-3. **Analysis**: `detection_service` scans the graph for suspicious patterns.
-4. **Reporting**: `profile_creator` builds a comprehensive profile for analysts to review.
+Python 3.12, from a fresh clone:
+
+```bash
+pip install -r requirements.txt
+python detection_service/demo/run_demo.py
+```
+
+The real agent graph runs on an invented family of five. **The LLM and the database are stand-ins**: the queries and the answers were written by hand, so the findings in the output are not a result. The demo shows how the nodes, the shared state, the query guard and the JSON parsing work together.
+
+```
+Cypher queries sent through the tool: 8
+Person IDs in the family network:     D1, D2, D3, D4, D5, D6
+Income vs assets, risk level:         CRITICAL
+Proxy ownership, confidence level:    CRITICAL
+Shell companies, confidence level:    CRITICAL
+```
+
+### Full version: OpenAI key and Neo4j
+
+```bash
+docker compose up -d neo4j
+cp detection_service/.env.example detection_service/.env    # set OPENAI_API_KEY
+
+python detection_service/demo/load_neo4j.py                 # the same invented family
+python detection_service/scripts/run_corruption_agent.py "ПРИКЛАДЕНКО ТЕСТ ЗРАЗКОВИЧ"
+```
+
+The query results go to the LLM provider. Do not load data about real people that you may not share.
+
+## Test
+
+```bash
+pip install -r requirements-dev.txt
+python -m pytest && python -m pytest profile_creator
+```
+
+The tests are offline and need no key. `profile_creator` runs separately because it and `schema_updater` both name their package `app`.
+
+## Data
+
+The organisers gave the registry data to the participants. It is not in this repository. The only data here is `detection_service/demo/family.json`, which is invented.
+
+## My part
+
+| Who | Part |
+|---|---|
+| [@YuriiTseplitskyi](https://github.com/YuriiTseplitskyi) | `detection_service/agent`: the LangGraph graph, nodes, prompts, graph tool; the script that runs it; the demo and its tests |
+| [@mksm-k](https://github.com/mksm-k) | `strict_graph_builder`, `person_graph_builder`, the CSV scripts in `detection_service/scripts` |
+| [@linndfors](https://github.com/linndfors) | `schema_updater`, `profile_creator` |
+
+The agent was moved to its present folder in one commit, so `git blame` on the older lines names the person who moved it. `git log --full-history -- agent` shows its original history.
+
+## Limits
+
+- In its present state the agent was run only with the stand-ins, not with a real LLM or Neo4j. The full version above, including `load_neo4j.py`, follows the code but is untested in this state. The other services were tested offline only.
+- The builders and the agent are not connected end to end. The agent's prompts expect the graph of the CSV loader with `person_id` as a list, the result of merging duplicate people. The loader writes a single value, and the merging step is not in the repository.
+- The LLM estimates asset values from price ranges in the prompt and does the arithmetic itself. No code checks its numbers.
+- The summary node sees at most 2,000 characters of each analysis.
+
+## License
+
+No licence is granted yet: this is team work, and all authors have to agree on one.

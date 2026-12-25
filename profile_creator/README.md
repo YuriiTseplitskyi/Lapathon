@@ -1,45 +1,26 @@
-# Profile Creator Service
+# Profile creator
 
-## Overview
-The **Profile Creator** is a FastAPI-based microservice designed to generate comprehensive, human-readable profiles (dossiers) for entities within the Knowledge Graph.
+FastAPI service that collects what the graph knows about one person and returns it as JSON or as a PDF in Ukrainian.
 
-It queries the Neo4j database to aggregate all known information, relationships, and context about a specific person or company, and renders this into a standardized format (PDF).
+| Endpoint | Returns |
+|---|---|
+| `GET /api/v1/profiles/{rnokpp}` | JSON profile: addresses, payers, vehicles, property, income, court cases, family |
+| `GET /api/v1/profiles/{rnokpp}/pdf` | the same as a PDF |
 
-## Features
-*   **Profile Aggregation**: Fetches deep graph data for a given entity ID.
-*   **PDF Generation**: Uses `fpdf2` to create professional reports.
-*   **REST API**: Exposes endpoints to trigger profile creation on-demand.
+`rnokpp` is the person's tax number.
 
-## Tech Stack
-*   **Framework**: FastAPI
-*   **Database**: Neo4j (via driver)
-*   **PDF Engine**: fpdf2
-*   **Runtime**: Python 3.12+
-
-## Installation
+## Run
 
 ```bash
+cd profile_creator
 pip install -r requirements.txt
-```
-
-## Setup
-Copy the example environment file and configure your credentials:
-
-```bash
-cp .env.example .env
-```
-
-## Usage
-
-Start the API server:
-
-```bash
+cp .env.example .env    # Neo4j credentials
 python main.py
 ```
 
-The service will be available at `http://localhost:8000`.
-API Documentation (Swagger UI) is available at `http://localhost:8000/docs`.
+API docs: `http://localhost:8000/docs`.
 
-## Key Endpoints
+## Limits
 
-*   `GET /api/v1/profiles/{entity_id}`: Generates a profile for the specified entity.
+- The API has no authentication.
+- Former names are never filled: the query collects them but does not return them.

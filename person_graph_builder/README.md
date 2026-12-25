@@ -1,75 +1,35 @@
-# Person Graph Builder (Targeted Investigation Service)
+# Person graph builder
 
-## Overview
-The **Person Graph Builder** is a dynamic, AI-powered service designed to build a **deep, targeted knowledge graph** for a specific individual (or small group).
+Builds a graph from the XML files about one person or a small group. An LLM extracts the entities and relationships, so no schema has to exist before.
 
-*   **Scope**: Local/Targeted (Specific Person of Interest).
-*   **Method**: AI-Driven, Probabilistic, Dynamic Schema.
-*   **Goal**: Uncover hidden connections and unstructured data for a specific investigation.
+## How it works
 
-Unlike static ETL pipelines, this service uses Large Language Models (LLMs) to:
+1. **Extract** (`main.py`, `pipeline.py`, `extractor.py`): the LLM returns entities and relationships for each file. New entity types join the schema of the run and are offered to the LLM for the next files.
+2. **Write merge rules** (`generate_resolution_rules.py`): the LLM sees up to 15 entities of each type and names the fields that identify one.
+3. **Merge** (`resolve_entities.py`): plain code merges entities whose identifying fields are equal and moves their relationships.
+4. **Import** (`import_to_neo4j.py`): writes the merged graph to Neo4j, or the raw one if step 3 was skipped.
 
-## Core Core Concepts
+`discovery.py` is a separate helper that proposes entity types from sample files; its input folders are set in the file.
 
-1.  **Dynamic Extraction**: The system doesn't just parse XML; it interprets it. It can identify new entity types and relationships on the fly, updating its schema usage as it processes more data.
-2.  **Self-Learning Resolution**: Instead of hardcoded rules (e.g., "always merge on SSN"), the `RuleGenerator` agent analyzes the extracted data to deduce the best strategies for identifying unique entities (e.g., "In this dataset, Tax ID is unique, but for people without IDs, use Name + DoB").
-3.  **Graph Construction**: It builds a graph where nodes are Entities (Person, Company, Vehicle, etc.) and edges are Relationships (OWNS, FOUNDED, RELATED_TO).
+## Run
 
-## Workflow
+From the repository root:
 
-The pipeline operates in three distinct stages, scoped by a unique `run-id`.
-
-### 1. Ingestion & Extraction
-The `main.py` entry point scans the data directory, processes files through the `Pipeline`, and stores the raw graph elements (Entities and Relationships).
-
-**Command:**
 ```bash
-python3 -m person_graph_builder.main --run-id <RUN_ID> --data-dir <PATH_TO_DATA> [--store-logs]
+pip install -r person_graph_builder/requirements.txt
+cp person_graph_builder/.env.example person_graph_builder/.env    # OPENAI_API_KEY
+
+python -m person_graph_builder.main --run-id demo --data-dir <folder with XML files>
+python -m person_graph_builder.generate_resolution_rules --run-id demo
+python -m person_graph_builder.resolve_entities --run-id demo
+python -m person_graph_builder.import_to_neo4j --run-id demo
 ```
 
-### 2. Rule Generation
-Once the raw data is extracted, the `generate_resolution_rules.py` script samples the output. It asks an "Expert Data Architect" LLM to analyze the JSON structures and generate a `resolution_rules.json` file containing strategies for deduplication.
+Everything of a run is in `person_graph_builder/outputs/<run-id>/`: `output/` (raw graph), `schemas/` (entity types and merge rules), `resolved_graph/`, `logs/` (LLM requests, with `--store-logs`).
 
-**Command:**
-```bash
-python3 -m person_graph_builder.generate_resolution_rules --run-id <RUN_ID>
-```
+The models are set in `config.py`; extraction can use another OpenAI-compatible server through `EXTRACTOR_MODEL` and `EXTRACTOR_BASE_URL`.
 
-### 3. Entity Resolution
-Finally, `resolve_entities.py` applies the generated rules. It performs **Blocking** (grouping similar entities) and **Matching** (verifying identity) to merge duplicate nodes and rewire relationships, producing the final "Resolved Graph".
+## Limits
 
-**Command:**
-```bash
-python3 -m person_graph_builder.resolve_entities --run-id <RUN_ID>
-```
-
-## Project Structure
-
-*   **`main.py`**: Entry point for the extraction pipeline.
-*   **`pipeline.py`**: Orchestrator that manages data flow, schema management, and storage.
-*   **`extractor.py`**: Core logic for parsing content and extracting entites/relationships using LLMs.
-*   **`discovery.py`**: A standalone tool to bootstrap the initial schema (`entity_types.json`) by analyzing valid sample files.
-*   **`generate_resolution_rules.py`**: AI agent that observes data to create merging logic.
-*   **`resolve_entities.py`**: The engine that executes the merge logic to creating the canonical graph.
-*   **`config.py`**: Central configuration (model selection, paths, backend settings).
-
-## Configuration
-
-The service is configured via environment variables (loaded from `.env`) and `config.py`.
-
-**Key Environment Variables:**
-*   `OPENAI_API_KEY`: Required for LLM operations.
-*   `NEO4J_URI` / `NEO4J_USERNAME` / `NEO4J_PASSWORD`: Credentials for Neo4j (if used).
-
-**Config Options (`config.py`):**
-*   `STORAGE_BACKEND`: `json` (file-based) or `neo4j`.
-*   `MODEL_CONFIGS`: configuration for specific agents (e.g., temperature, model version).
-
-## Output Structure
-
-All artifacts for a run are stored in `outputs/<run_id>/`:
-
-*   `output/`: The "Raw" graph. Contains `entities/`, `relationships/`, and `index.json`.
-*   `schemas/`: The schemas (Entity Types, Resolution Rules) active for this run.
-*   `resolved_graph/`: The final deduplicated graph.
-*   `logs/`: Detailed logs of LLM requests and responses (for debugging and cost analysis).
+- The content of the files is sent to the LLM provider.
+- An answer that is not valid JSON is skipped: the file adds nothing to the graph and only a console line tells it.
